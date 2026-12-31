@@ -1,20 +1,29 @@
-# Band 10 Tema Hub
+# MiBand10-Watchfaces (Xiaomi Smart Band 10 Tema & Kadran Yöneticisi)
 
-Open-source Android watchface manager for **Xiaomi Smart Band 10** built with Kotlin & Jetpack Compose (Material 3 Dark OLED).
+Open-source Android **Mi Band 10 Watchfaces** manager & `.bin` / `.face` installer for **Xiaomi Smart Band 10** — built with Kotlin & Jetpack Compose (Material 3 Dark OLED).
 
-**Xiaomi Smart Band 10** için açık kaynaklı, modern Android tema yöneticisi. Mi Fitness bağlantısını beklemeye gerek kalmadan bilekliğe bağlanıp yüklü temaları önizlemeleriyle görebilir, değiştirebilir, silebilir ve yeni `.bin` / `.face` temaları yükleyebilirsiniz.
-
----
-
-## İndir (APK)
-
-Son sürümü doğrudan GitHub Releases üzerinden indirin:
-
-**[En Son APK'yı İndir (Releases → v1.5.1)](https://github.com/Atabey27/Band10-Tema-Hub/releases/latest)**
+**Xiaomi Smart Band 10** için açık kaynaklı **Mi Band 10 Tema / Kadran Yöneticisi** (Android APK). Mi Fitness bağlantısını beklemeye gerek kalmadan bilekliğe bağlanıp yüklü temaları önizlemeleriyle görebilir, değiştirebilir, silebilir ve yeni `.bin` / `.face` kadranları yükleyebilirsiniz.
 
 ---
 
-## Özellikler
+## Download / İndir (APK)
+
+- **[Download Latest APK / En Son APK'yı İndir (Releases → v1.5.1)](https://github.com/Atabey27/MiBand10-Watchfaces/releases/latest)**
+
+---
+
+## Key Features (EN)
+
+- **Dual-Transport Connection (`SPPv2` + `BLE GATT`):** Priority RFCOMM `0x1101` / Channel 5 with watchdog timeouts and automatic `BLE GATT` (`0000fe95`) fallback.
+- **In-App Xiaomi Cloud AuthKey Fetcher:** Automatically fetches your 32-hex AuthKey (`sid=miothealth`) with SMS/Email 2FA and full-screen WebView support. Passwords are never saved or logged.
+- **Official Android Companion & 0ms Sniper Mode:** Uses `CompanionDeviceManager` + `CompanionDeviceService` with 15s keep-alive and 250ms ACL reclaim guard.
+- **Real `.bin` / `.face` Preview Engine:** Decodes native `5AA521E0` (`RLE32` & `RLE8`) `212×520` previews on-device, bundles 22 preview thumbnails, and supports custom gallery preview assignment.
+- **Duplicate Watchface Badge:** Flags library items already installed or active on the band.
+- **6-Step Guided Setup Wizard:** Walks new users through permissions, pairing, AuthKey, Companion approval, Mi Fitness release, and connection with live checks.
+
+---
+
+## Özellikler (TR)
 
 - **Çift Taşıyıcı Bağlantı (SPPv2 + BLE GATT):**
   - Bluetooth Classic RFCOMM / `SPPv2` (`0x1101` ve Kanal 5 öncelikli, zaman aşımı korumalı).
@@ -42,7 +51,7 @@ Son sürümü doğrudan GitHub Releases üzerinden indirin:
 
 ## Hızlı Kurulum ve Bağlantı
 
-1. [Releases](https://github.com/Atabey27/Band10-Tema-Hub/releases/latest) sayfasından APK dosyasını indirip kurun.
+1. [Releases](https://github.com/Atabey27/MiBand10-Watchfaces/releases/latest) sayfasından APK dosyasını indirip kurun.
 2. İlk açılışta otomatik açılan **6 adımlı Bağlantı Sihirbazı**nı takip edin:
    1. Bluetooth/Bildirim iznini verin ve pil korumasını kapatın.
    2. Eşleşmiş **Xiaomi Smart Band 10** bilekliğinizi seçin.
@@ -53,13 +62,13 @@ Son sürümü doğrudan GitHub Releases üzerinden indirin:
 
 ---
 
-## Kaynaktan Derleme
+## Build from Source / Kaynaktan Derleme
 
-Gereksinimler: **JDK 17**, **Android SDK 35**, **Gradle 8.14+** (wrapper repoda mevcuttur).
+Requirements / Gereksinimler: **JDK 17**, **Android SDK 35**, **Gradle 8.14+** (wrapper included).
 
 ```bash
-git clone https://github.com/Atabey27/Band10-Tema-Hub.git
-cd Band10-Tema-Hub
+git clone https://github.com/Atabey27/MiBand10-Watchfaces.git
+cd MiBand10-Watchfaces
 ./gradlew assembleDebug
 ```
 
@@ -69,9 +78,9 @@ Windows PowerShell:
 .\gradlew.bat assembleDebug
 ```
 
-Çıktı APK: `app/build/outputs/apk/debug/app-debug.apk`
+APK output / Çıktı: `app/build/outputs/apk/debug/app-debug.apk`
 
-Birim testlerini çalıştırmak için:
+Unit tests / Birim testleri:
 
 ```bash
 ./gradlew testDebugUnitTest
@@ -79,36 +88,6 @@ Birim testlerini çalıştırmak için:
 
 ---
 
-## Proje Yapısı
-
-```text
-app/src/main/java/com/band10tema/hub/
-├── MainActivity.kt                  # İzinler, CompanionDeviceManager, dosya/resim seçici
-├── bt/
-│   ├── BandCompanionService.kt      # Resmi Android CompanionDeviceService
-│   ├── BandConnectionService.kt     # ForegroundService, 0ms Pusu, ACL geri alma
-│   ├── BandSessionManager.kt        # Durum yönetimi, kütüphane, sihirbaz mantığı
-│   ├── WatchfacePreviewStore.kt     # Önizleme önbelleği + gömülü varlık yükleyici
-│   └── XiaomiBandClient.kt          # Çift taşıyıcı SPPv2/v1 + BLE GATT istemcisi
-├── cloud/
-│   ├── XiaomiCloudAuthClient.kt     # Xiaomi Cloud AuthKey & 2FA istemcisi
-│   └── XiaomiCloudCrypto.kt         # RC4-drop[1024] & imza yardımcıları
-├── protocol/
-│   ├── BleV1Codec.kt                # BLE V1 çerçeveleme
-│   ├── WatchfaceParser.kt           # .bin / .face başlık doğrulayıcı
-│   ├── WatchfacePreviewDecoder.kt   # 5AA521E0 RLE32/RLE8 önizleme çözücü
-│   ├── XiaomiCrypto.kt              # HMAC-SHA256, AES-128-CCM, AES-CTR, CRC
-│   ├── XiaomiProtobuf.kt            # Sıfır bağımlılıklı Proto2 codec
-│   └── XiaomiSppFraming.kt          # SPPv1 & SPPv2 çerçeveleme + Go-Back-N penceresi
-└── ui/
-    ├── Band10AppScreen.kt           # Ana ekran, tema listesi, yükleme ve günlük sekmeleri
-    ├── CloudAuthDialog.kt           # Xiaomi giriş / 2FA / tam ekran WebView diyaloğu
-    ├── OnboardingWizardDialog.kt    # 6 adımlı yönlendirmeli kurulum sihirbazı
-    └── Theme.kt                     # Material 3 Dark OLED tema
-```
-
----
-
-## Lisans
+## Lisans / License
 
 Bu proje **MIT Lisansı** ile lisanslanmıştır — detaylar için [LICENSE](LICENSE) dosyasına bakın.
