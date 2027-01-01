@@ -42,6 +42,13 @@ data class UploadState(
     val stage: String = "",
 )
 
+data class ExportUiState(
+    val active: Boolean = false,
+    val percent: Int = 0,
+    val stage: String = "",
+    val lastSummary: String? = null,
+)
+
 data class LocalWatchfaceItem(
     val fileName: String,
     val id: String,
@@ -79,6 +86,7 @@ data class BandUiState(
     val localLibrary: List<LocalWatchfaceItem> = emptyList(),
     val previewVersion: Int = 0,
     val uploadState: UploadState? = null,
+    val exportState: ExportUiState? = null,
     val logs: List<LogEntry> = emptyList(),
     val pendingOpenTab: Int? = null,
 )
@@ -260,7 +268,7 @@ object BandSessionManager {
         _state.update {
             it.copy(
                 selectedWatchface = wf,
-                pendingOpenTab = if (switchToUploadTab) 1 else it.pendingOpenTab,
+                pendingOpenTab = if (switchToUploadTab) 2 else it.pendingOpenTab,
             )
         }
     }
@@ -271,6 +279,10 @@ object BandSessionManager {
 
     fun setUploadState(upload: UploadState?) {
         _state.update { it.copy(uploadState = upload) }
+    }
+
+    fun setExportState(export: ExportUiState?) {
+        _state.update { it.copy(exportState = export) }
     }
 
     fun bumpPreviewVersion() {

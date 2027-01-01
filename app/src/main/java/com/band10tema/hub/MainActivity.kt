@@ -25,10 +25,14 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.mutableStateOf
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import com.band10tema.hub.bt.BandConnectionService
 import com.band10tema.hub.bt.BandSessionManager
+import com.band10tema.hub.bt.ExportScope
+import com.band10tema.hub.bt.ExportUiState
 import com.band10tema.hub.bt.LogLevel
 import com.band10tema.hub.bt.WatchfacePreviewStore
+import com.band10tema.hub.bt.WatchfaceZipExporter
 import com.band10tema.hub.ui.Band10AppScreen
 import com.band10tema.hub.ui.Band10Theme
 import java.util.concurrent.Executors
@@ -62,6 +66,16 @@ class MainActivity : ComponentActivity() {
     }
 
     private var pendingPreviewWatchfaceId: String = ""
+    private var pendingExportScope: ExportScope = ExportScope.ALL
+    private val exportExecutor = Executors.newSingleThreadExecutor()
+
+    private val createZipLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/zip")
+    ) { uri: Uri? ->
+        if (uri != null) {
+            runZipExportToUri(uri, pendingExportScope)
+        }
+    }
 
     private val filePickerLauncher = registerForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments()
@@ -144,6 +158,13 @@ class MainActivity : ComponentActivity() {
                     onPickCustomPreview = { wfId ->
                         pendingPreviewWatchfaceId = wfId
                         previewImagePickerLauncher.launch(arrayOf("image/*"))
+                    },
+                    onSaveExportZip = { scope ->
+                        pendingExportScope = scope
+                        createZipLauncher.launch(WatchfaceZipExporter.suggestZipFileName(scope))
+                    },
+                    onShareExportZip = { scope ->
+                        runZipExportAndShare(scope)
                     },
                     onOpenPackageSettings = { pkg -> openAppInfo(pkg) },
                     onOpenMiFitnessSettings = {
@@ -362,6 +383,88 @@ class MainActivity : ComponentActivity() {
             startActivity(i)
         } catch (e: Exception) {
             Toast.makeText(this, "Uygulama ayarları açılamadı.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun runZipExportToUri(uri: Uri, scope: ExportScope) {
+        val snap = BandSessionManager.state.value
+        BandSessionManager.setExportState(ExportUiState(active = true, percent = 5, stage = "ZIP hazırlanıyor..."))
+        exportExecutor.execute {
+            try {
+                val res = contentResolver.openOutputStream(uri)?.use { os ->
+                    WatchfaceZipExporter.exportToStream(
+                        context = this,
+                        outputStream = os,
+                        scope = scope,
+                        bandWatchfaces = snap.watchfaces,
+                        libraryItems = snap.localLibrary,
+                        deviceName = snap.connectedDeviceName.ifBlank { "Mi Band 10" },
+                        deviceAddress = snap.connectedDeviceAddress,
+                        onProgress = { pct, stage ->
+                            BandSessionManager.setExportState(ExportUiState(active = true, percent = pct, stage = stage))
+                        },
+                    )
+                } ?: throw IllegalStateException("Hedef ZIP dosyası açılamadı.")
+
+                val sizeKb = (res.zipSizeBytes / 1024L).coerceAtLeast(1L)
+                val summary = "📦 ZIP kaydedildi: ${res.totalThemes} tema · ${res.previewsIncluded} önizleme · ${res.binFilesIncluded} .bin ($sizeKb KB)"
+                BandSessionManager.log(summary, LogLevel.OK)
+                BandSessionManager.setExportState(ExportUiState(active = false, percent = 100, stage = "Tamamlandı", lastSummary = summary))
+                runOnUiThread {
+                    Toast.makeText(this, summary, Toast.LENGTH_LONG).show()
+                }
+            } catch (e: Exception) {
+                val msg = "❌ ZIP dışa aktarma hatası: ${e.message}"
+                BandSessionManager.log(msg, LogLevel.ERROR)
+                BandSessionManager.setExportState(ExportUiState(active = false, percent = 0, stage = "Hata", lastSummary = msg))
+                runOnUiThread {
+                    Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    private fun runZipExportAndShare(scope: ExportScope) {
+        val snap = BandSessionManager.state.value
+        BandSessionManager.setExportState(ExportUiState(active = true, percent = 5, stage = "Paylaşım için ZIP hazırlanıyor..."))
+        exportExecutor.execute {
+            try {
+                val res = WatchfaceZipExporter.exportToCacheFile(
+                    context = this,
+                    scope = scope,
+                    bandWatchfaces = snap.watchfaces,
+                    libraryItems = snap.localLibrary,
+                    deviceName = snap.connectedDeviceName.ifBlank { "Mi Band 10" },
+                    deviceAddress = snap.connectedDeviceAddress,
+                    onProgress = { pct, stage ->
+                        BandSessionManager.setExportState(ExportUiState(active = true, percent = pct, stage = stage))
+                    },
+                )
+                val file = res.outputFile ?: throw IllegalStateException("ZIP dosyası oluşturulamadı.")
+                val sizeKb = (res.zipSizeBytes / 1024L).coerceAtLeast(1L)
+                val summary = "📦 ZIP hazır: ${res.totalThemes} tema · ${res.previewsIncluded} önizleme · ${res.binFilesIncluded} .bin ($sizeKb KB)"
+                BandSessionManager.log(summary, LogLevel.OK)
+                BandSessionManager.setExportState(ExportUiState(active = false, percent = 100, stage = "Paylaşıma hazır", lastSummary = summary))
+
+                val shareUri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "application/zip"
+                    putExtra(Intent.EXTRA_STREAM, shareUri)
+                    putExtra(Intent.EXTRA_SUBJECT, "Mi Band 10 Tema Arşivi (${res.totalThemes} Tema)")
+                    putExtra(Intent.EXTRA_TEXT, "$summary\nİçerik: Her temanın önizleme PNG resmi, toplu katalog görseli, index.html ve .bin dosyaları.")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                runOnUiThread {
+                    startActivity(Intent.createChooser(shareIntent, "ZIP Tema Paketini Paylaş"))
+                }
+            } catch (e: Exception) {
+                val msg = "❌ ZIP paylaşım hatası: ${e.message}"
+                BandSessionManager.log(msg, LogLevel.ERROR)
+                BandSessionManager.setExportState(ExportUiState(active = false, percent = 0, stage = "Hata", lastSummary = msg))
+                runOnUiThread {
+                    Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+                }
+            }
         }
     }
 

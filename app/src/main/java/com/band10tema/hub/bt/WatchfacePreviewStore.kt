@@ -18,7 +18,7 @@ import java.util.concurrent.ConcurrentHashMap
  * 5. Bundled asset name-match fallback (covers V3/V4/Modern themes even if ID differs)
  */
 object WatchfacePreviewStore {
-    private const val MAX_HEIGHT_PX = 360
+    private const val MAX_HEIGHT_PX = 520
     private val memoryCache = ConcurrentHashMap<String, Bitmap>()
 
     private val NAME_TO_ASSET_ID: List<Pair<String, String>> = listOf(
@@ -144,6 +144,26 @@ object WatchfacePreviewStore {
         }
 
         return null
+    }
+
+    fun loadPreviewForExport(context: Context, id: String, name: String = "", binFile: File? = null): Bitmap? {
+        // Prefer full-resolution decode directly from .bin when available so exported PNGs are crisp 212x520
+        val candidateBin = binFile ?: findMatchingLibraryBin(context, id)
+        if (candidateBin != null && candidateBin.exists()) {
+            try {
+                val raw = candidateBin.readBytes()
+                val decoded = WatchfacePreviewDecoder.decodePreviewFromBin(raw)
+                if (decoded != null) {
+                    return Bitmap.createBitmap(decoded.argbPixels, decoded.width, decoded.height, Bitmap.Config.ARGB_8888)
+                }
+                val pngBytes = WatchfacePreviewDecoder.extractEmbeddedPngBytes(raw)
+                if (pngBytes != null) {
+                    BitmapFactory.decodeByteArray(pngBytes, 0, pngBytes.size)?.let { return it }
+                }
+            } catch (_: Exception) {
+            }
+        }
+        return loadPreview(context, id, name, binFile)
     }
 
     private fun findMatchingLibraryBin(context: Context, id: String): File? {

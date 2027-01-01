@@ -33,12 +33,16 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.FolderZip
 import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -95,6 +99,7 @@ import com.band10tema.hub.BondedBand
 import com.band10tema.hub.bt.BandSessionManager
 import com.band10tema.hub.bt.BandUiState
 import com.band10tema.hub.bt.ConnectionState
+import com.band10tema.hub.bt.ExportScope
 import com.band10tema.hub.bt.LocalWatchfaceItem
 import com.band10tema.hub.bt.LogLevel
 import com.band10tema.hub.bt.SetupWizardLogic
@@ -118,6 +123,8 @@ fun Band10AppScreen(
     onRequestCompanion: (String) -> Unit,
     onPickWatchfaceFile: () -> Unit,
     onPickCustomPreview: (String) -> Unit,
+    onSaveExportZip: (ExportScope) -> Unit,
+    onShareExportZip: (ExportScope) -> Unit,
     onOpenPackageSettings: (String) -> Unit,
     onOpenMiFitnessSettings: () -> Unit,
     onOpenBluetoothSettings: () -> Unit,
@@ -138,6 +145,8 @@ fun Band10AppScreen(
     var overwriteMode by remember { mutableStateOf(false) }
     var confirmDeleteFace by remember { mutableStateOf<WatchfaceInfo?>(null) }
     var previewModalData by remember { mutableStateOf<PreviewModalInfo?>(null) }
+    var showExportDialog by remember { mutableStateOf(false) }
+    var exportScope by remember { mutableStateOf(ExportScope.ALL) }
 
     LaunchedEffect(bondedDevices) {
         if (selectedAddr.isBlank() && bondedDevices.isNotEmpty()) {
@@ -190,19 +199,25 @@ fun Band10AppScreen(
                     selected = activeTab == 0,
                     onClick = { activeTab = 0 },
                     icon = { Icon(Icons.Rounded.Watch, contentDescription = null) },
-                    label = { Text("Bileklik") },
+                    label = { Text("Bileklik", maxLines = 1) },
                 )
                 NavigationBarItem(
                     selected = activeTab == 1,
                     onClick = { activeTab = 1 },
-                    icon = { Icon(Icons.Rounded.FileUpload, contentDescription = null) },
-                    label = { Text("Tema Yükle") },
+                    icon = { Icon(Icons.Rounded.Public, contentDescription = null) },
+                    label = { Text("Çevrimiçi", maxLines = 1) },
                 )
                 NavigationBarItem(
                     selected = activeTab == 2,
                     onClick = { activeTab = 2 },
+                    icon = { Icon(Icons.Rounded.FileUpload, contentDescription = null) },
+                    label = { Text("Kütüphane", maxLines = 1) },
+                )
+                NavigationBarItem(
+                    selected = activeTab == 3,
+                    onClick = { activeTab = 3 },
                     icon = { Icon(Icons.Rounded.Terminal, contentDescription = null) },
-                    label = { Text("Günlük") },
+                    label = { Text("Günlük", maxLines = 1) },
                 )
             }
         },
@@ -218,11 +233,18 @@ fun Band10AppScreen(
             // Top Brand Header
             TopBrandHeader(state = state, onOpenWizard = { showWizard = true })
 
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
+            if (activeTab == 1) {
+                OnlineWatchfacesFullScreen(
+                    state = state,
+                    overwriteMode = overwriteMode,
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
                 if (activeTab == 0) {
                     item {
                         ConnectionCard(
@@ -289,18 +311,40 @@ fun Band10AppScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                "⌚ Bileklikteki Yüklü Temalar (${state.watchfaces.size})",
+                                "⌚ Bileklikteki Temalar (${state.watchfaces.size})",
                                 color = TextPrimary,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 15.sp,
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
-                            TextButton(
-                                onClick = { BandSessionManager.activeClient?.requestWatchfaceList() },
-                                enabled = state.connectionState == ConnectionState.CONNECTED,
-                            ) {
-                                Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Yenile")
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                TextButton(
+                                    onClick = {
+                                        exportScope = if (state.watchfaces.isNotEmpty() && state.localLibrary.isNotEmpty()) {
+                                            ExportScope.ALL
+                                        } else {
+                                            ExportScope.BAND_ONLY
+                                        }
+                                        showExportDialog = true
+                                    },
+                                    enabled = state.watchfaces.isNotEmpty() || state.localLibrary.isNotEmpty(),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                ) {
+                                    Icon(Icons.Rounded.FolderZip, contentDescription = null, tint = AccentEmerald, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("ZIP", color = AccentEmerald, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                                }
+                                TextButton(
+                                    onClick = { BandSessionManager.activeClient?.requestWatchfaceList() },
+                                    enabled = state.connectionState == ConnectionState.CONNECTED,
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                ) {
+                                    Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Yenile", fontSize = 12.5.sp)
+                                }
                             }
                         }
                     }
@@ -337,7 +381,7 @@ fun Band10AppScreen(
                             )
                         }
                     }
-                } else if (activeTab == 1) {
+                } else if (activeTab == 2) {
                     item {
                         UploadTabContent(
                             state = state,
@@ -357,13 +401,42 @@ fun Band10AppScreen(
                         )
                     }
                     item {
-                        Text(
-                            "📚 Kayıtlı Tema Kütüphanem (${state.localLibrary.size})",
-                            color = TextPrimary,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp,
-                            modifier = Modifier.padding(top = 6.dp),
-                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                "📚 Kütüphanem (${state.localLibrary.size})",
+                                color = TextPrimary,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp,
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            OutlinedButton(
+                                onClick = {
+                                    exportScope = if (state.watchfaces.isNotEmpty() && state.localLibrary.isNotEmpty()) {
+                                        ExportScope.ALL
+                                    } else {
+                                        ExportScope.LIBRARY_ONLY
+                                    }
+                                    showExportDialog = true
+                                },
+                                enabled = state.localLibrary.isNotEmpty() || state.watchfaces.isNotEmpty(),
+                                border = BorderStroke(1.dp, AccentEmerald.copy(alpha = 0.65f)),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = AccentEmerald),
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                            ) {
+                                Icon(Icons.Rounded.FolderZip, contentDescription = null, modifier = Modifier.size(15.dp))
+                                Spacer(Modifier.width(5.dp))
+                                Text("ZIP Dışa Aktar", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
                     }
                     if (state.localLibrary.isEmpty()) {
                         item {
@@ -511,6 +584,7 @@ fun Band10AppScreen(
                         }
                     }
                 }
+            }
             }
         }
     }
@@ -661,6 +735,17 @@ fun Band10AppScreen(
             dismissButton = {
                 TextButton(onClick = { previewModalData = null }) { Text("Kapat", color = TextMuted) }
             },
+        )
+    }
+
+    if (showExportDialog) {
+        ExportWatchfacesDialog(
+            state = state,
+            selectedScope = exportScope,
+            onSelectScope = { exportScope = it },
+            onSaveZip = { onSaveExportZip(exportScope) },
+            onShareZip = { onShareExportZip(exportScope) },
+            onDismiss = { showExportDialog = false },
         )
     }
 
@@ -1532,6 +1617,171 @@ private fun UploadTabContent(
             }
         }
     }
+}
+
+@Composable
+private fun ExportWatchfacesDialog(
+    state: BandUiState,
+    selectedScope: ExportScope,
+    onSelectScope: (ExportScope) -> Unit,
+    onSaveZip: () -> Unit,
+    onShareZip: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val libIds = remember(state.localLibrary) { state.localLibrary.map { it.id.trim() }.toSet() }
+    val bandCount = state.watchfaces.size
+    val bandWithBinCount = state.watchfaces.count { libIds.contains(it.id.trim()) }
+    val libCount = state.localLibrary.size
+    val exp = state.exportState
+
+    val activeTotal = when (selectedScope) {
+        ExportScope.ALL -> bandCount + libCount
+        ExportScope.BAND_ONLY -> bandCount
+        ExportScope.LIBRARY_ONLY -> libCount
+    }
+    val hasStockWithoutBin = (selectedScope == ExportScope.ALL || selectedScope == ExportScope.BAND_ONLY) &&
+        bandCount > bandWithBinCount
+
+    AlertDialog(
+        onDismissRequest = { if (exp?.active != true) onDismiss() },
+        containerColor = CardDark,
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Rounded.FolderZip, contentDescription = null, tint = AccentEmerald)
+                Column {
+                    Text("Temaları ZIP Olarak Dışa Aktar", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text("Her temanın önizleme resmi + katalog PNG dahil", color = AccentCyan, fontSize = 11.5.sp)
+                }
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ExportScope.entries.forEach { scope ->
+                    val countLabel = when (scope) {
+                        ExportScope.ALL -> "$bandCount bileklik + $libCount kütüphane"
+                        ExportScope.BAND_ONLY -> "$bandCount bileklik ($bandWithBinCount .bin yedeği)"
+                        ExportScope.LIBRARY_ONLY -> "$libCount kütüphane (tümü .bin + PNG)"
+                    }
+                    val enabled = when (scope) {
+                        ExportScope.ALL -> bandCount + libCount > 0
+                        ExportScope.BAND_ONLY -> bandCount > 0
+                        ExportScope.LIBRARY_ONLY -> libCount > 0
+                    }
+                    val selected = selectedScope == scope
+                    Surface(
+                        color = if (selected) AccentEmerald.copy(alpha = 0.16f) else CardElevated,
+                        border = BorderStroke(1.dp, if (selected) AccentEmerald else BorderSubtle),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(enabled = enabled && exp?.active != true) { onSelectScope(scope) },
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    scope.label,
+                                    color = if (enabled) TextPrimary else TextMuted,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                )
+                                Text(
+                                    countLabel,
+                                    color = if (selected) AccentEmerald else TextMuted,
+                                    fontSize = 11.sp,
+                                )
+                            }
+                            if (selected) {
+                                Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = AccentEmerald, modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    }
+                }
+
+                Surface(
+                    color = CardElevated,
+                    border = BorderStroke(1.dp, BorderSubtle),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("📦 ZIP İçeriği:", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+                        Text("• Her tema için önizleme .png resmi ve .bin dosyası yan yana", color = TextMuted, fontSize = 11.sp)
+                        Text("• onizleme_katalogu.png (tüm temaların toplu görseli)", color = TextMuted, fontSize = 11.sp)
+                        Text("• index.html (çevrimdışı görsel galeri) + manifest.json", color = TextMuted, fontSize = 11.sp)
+                    }
+                }
+
+                if (hasStockWithoutBin) {
+                    Text(
+                        "ℹ️ Bileklikte olup kütüphanede .bin dosyası bulunmayan fabrika/stok temaları önizleme resmi ve bilgileriyle pakete eklenir (Mi Band 10 Bluetooth yazılımı stok .bin çekmeye izin vermez).",
+                        color = AccentAmber,
+                        fontSize = 10.5.sp,
+                        lineHeight = 14.sp,
+                    )
+                }
+
+                if (exp != null && exp.active) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(exp.stage, color = AccentCyan, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                            Text("${exp.percent}%", color = AccentEmerald, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                        }
+                        LinearProgressIndicator(
+                            progress = { exp.percent / 100f },
+                            modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(999.dp)),
+                            color = AccentEmerald,
+                            trackColor = BorderSubtle,
+                        )
+                    }
+                } else if (!exp?.lastSummary.isNullOrBlank()) {
+                    Text(
+                        exp!!.lastSummary!!,
+                        color = if (exp.lastSummary!!.startsWith("❌")) AccentRose else AccentEmerald,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = onSaveZip,
+                        enabled = activeTotal > 0 && exp?.active != true,
+                        colors = ButtonDefaults.buttonColors(containerColor = AccentEmerald, contentColor = Color(0xFF042015)),
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text("ZIP Kaydet", fontWeight = FontWeight.ExtraBold, fontSize = 12.5.sp, maxLines = 1)
+                    }
+                    Button(
+                        onClick = onShareZip,
+                        enabled = activeTotal > 0 && exp?.active != true,
+                        colors = ButtonDefaults.buttonColors(containerColor = AccentCyan, contentColor = Color(0xFF06131F)),
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text("Paylaş", fontWeight = FontWeight.ExtraBold, fontSize = 12.5.sp, maxLines = 1)
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = exp?.active != true) {
+                Text("Kapat", color = TextMuted)
+            }
+        },
+    )
 }
 
 @Composable

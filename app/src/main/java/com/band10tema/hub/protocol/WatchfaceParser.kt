@@ -15,7 +15,7 @@ data class ParsedWatchface(
 )
 
 object WatchfaceParser {
-    private val ID_REGEX = Regex("^\\d+$")
+    private val ID_REGEX = Regex("^[a-zA-Z0-9_-]{2,32}$")
 
     private fun readNullTerminatedAscii(buf: ByteArray, offset: Int, maxLen: Int = 64): String? {
         if (offset < 0 || offset >= buf.size) return null

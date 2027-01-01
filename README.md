@@ -8,12 +8,17 @@ Open-source Android **Mi Band 10 Watchfaces** manager & `.bin` / `.face` install
 
 ## Download / İndir (APK)
 
-- **[Download Latest APK / En Son APK'yı İndir (Releases → v1.5.1)](https://github.com/Atabey27/MiBand10-Watchfaces/releases/latest)**
+- **[Download Latest APK / En Son APK'yı İndir (Releases → v1.8.2)](https://github.com/Atabey27/MiBand10-Watchfaces/releases/latest)**
 
 ---
 
 ## Key Features (EN)
 
+- **Online Watchfaces Browser (`AmazfitWatchFaces` + `GitHub Community` + `Direct Link`):**
+  - **AmazfitWatchFaces Native Card Grid:** Renders Mi Band 10 watchfaces (`package=bin`) in a clean ad-free 2-column native card grid with real previews, search, Fresh/Top/Updated/Random filters, pagination, 1-tap `.bin` download & band flashing, plus a toggleable cleaned-up web view.
+  - **GitHub Community Catalog:** Discovers 65+ verified open-source Mi Band 10 `.bin`/`.face` watchfaces with automatic embedded `212×520` preview decoding and disk caching.
+  - **Direct URL Installer:** Paste any `.bin`/`.face` link to download, validate, add to library, or flash straight to the band.
+- **ZIP Export with Visual Previews:** Export installed band watchfaces and/or local library items as a `.zip` archive containing `.bin` files alongside `212×520` `.png` previews, a contact-sheet catalog image (`onizleme_katalogu.png`), `index.html`, and `manifest.json` — via Save As (SAF) or Android Share.
 - **Dual-Transport Connection (`SPPv2` + `BLE GATT`):** Priority RFCOMM `0x1101` / Channel 5 with watchdog timeouts and automatic `BLE GATT` (`0000fe95`) fallback.
 - **In-App Xiaomi Cloud AuthKey Fetcher:** Automatically fetches your 32-hex AuthKey (`sid=miothealth`) with SMS/Email 2FA and full-screen WebView support. Passwords are never saved or logged.
 - **Official Android Companion & 0ms Sniper Mode:** Uses `CompanionDeviceManager` + `CompanionDeviceService` with 15s keep-alive and 250ms ACL reclaim guard.
@@ -25,6 +30,12 @@ Open-source Android **Mi Band 10 Watchfaces** manager & `.bin` / `.face` install
 
 ## Özellikler (TR)
 
+- **Çevrimiçi Temalar (`AmazfitWatchFaces` + `GitHub Topluluk` + `Doğrudan Link`):**
+  - **AmazfitWatchFaces Yerel Kart Izgarası:** Mi Band 10 temalarını (`package=bin`) reklamsız ve kar efektsiz 2 sütunlu yerel kartlarda gerçek önizlemeleriyle listeler; arama, Yeni/Popüler/Güncel/Rastgele filtreleri, sayfa geçişi, tek tıkla `.bin` indirme / bilekliğe gönderme ve isteğe bağlı temizlenmiş web görünümü sunar.
+  - **GitHub Topluluk Kataloğu:** 65+ açık kaynak Mi Band 10 `.bin`/`.face` temasını otomatik gömülü `212×520` önizleme çözme ve disk önbelleğiyle getirir.
+  - **Doğrudan Link ile Yükleme:** Herhangi bir `.bin`/`.face` URL'sini indirip doğrulayarak kütüphaneye ekler veya doğrudan bilekliğe gönderir.
+- **Önizleme Resimli ZIP Dışa Aktarma:**
+  - Bileklikteki ve/veya kütüphanedeki temaları `.bin` + `212×520` `.png` önizleme resimleri, toplu katalog görseli (`onizleme_katalogu.png`), `index.html` ve `manifest.json` ile birlikte `.zip` olarak **Kaydet (SAF)** veya **Paylaş** seçenekleriyle dışa aktarır.
 - **Çift Taşıyıcı Bağlantı (SPPv2 + BLE GATT):**
   - Bluetooth Classic RFCOMM / `SPPv2` (`0x1101` ve Kanal 5 öncelikli, zaman aşımı korumalı).
   - Otomatik **BLE GATT** (`0000fe95`, V2 `005e`/`005f` ve V1 `0051`/`0052`) desteği.
